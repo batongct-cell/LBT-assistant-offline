@@ -1,0 +1,258 @@
+[
+  {
+    "category": "cafe",
+    "vi": "Xin chào! Quý khách muốn uống gì?",
+    "en": "Hello! What would you like to drink?",
+    "zh": "您好！您想喝点什么？",
+    "ja": "こんにちは。何をお飲みになりますか？",
+    "ko": "안녕하세요! 무엇을 마시겠어요?"
+  },
+  {
+    "category": "cafe",
+    "vi": "Cho tôi một ly cà phê sữa đá.",
+    "en": "I'd like an iced milk coffee, please.",
+    "zh": "请给我一杯冰牛奶咖啡。",
+    "ja": "アイスミルクコーヒーを一杯お願いします。",
+    "ko": "아이스 연유 커피 한 잔 주세요."
+  },
+  {
+    "category": "cafe",
+    "vi": "Bạn muốn nóng hay đá?",
+    "en": "Would you like it hot or iced?",
+    "zh": "您要热的还是冰的？",
+    "ja": "ホットとアイス、どちらがいいですか？",
+    "ko": "따뜻한 것과 차가운 것 중 무엇을 원하세요?"
+  },
+  {
+    "category": "cafe",
+    "vi": "Ít đường, không đá.",
+    "en": "Less sugar and no ice, please.",
+    "zh": "少糖，不加冰。",
+    "ja": "砂糖少なめ、氷なしでお願いします。",
+    "ko": "설탕은 적게, 얼음은 빼 주세요."
+  },
+  {
+    "category": "cafe",
+    "vi": "Quý khách dùng tại chỗ hay mang đi?",
+    "en": "For here or takeaway?",
+    "zh": "在这里喝还是带走？",
+    "ja": "店内ですか、お持ち帰りですか？",
+    "ko": "매장에서 드시나요, 포장하시나요?"
+  },
+  {
+    "category": "cafe",
+    "vi": "Mật khẩu Wi-Fi là gì?",
+    "en": "What's the Wi-Fi password?",
+    "zh": "无线网络密码是什么？",
+    "ja": "Wi-Fiのパスワードは何ですか？",
+    "ko": "와이파이 비밀번호가 무엇인가요?"
+  },
+  {
+    "category": "cafe",
+    "vi": "Vui lòng chờ một chút.",
+    "en": "Please wait a moment.",
+    "zh": "请稍等。",
+    "ja": "少々お待ちください。",
+    "ko": "잠시만 기다려 주세요."
+  },
+  {
+    "category": "food",
+    "vi": "Cho tôi xem thực đơn.",
+    "en": "May I see the menu, please?",
+    "zh": "请给我看一下菜单。",
+    "ja": "メニューを見せてください。",
+    "ko": "메뉴를 보여 주세요."
+  },
+  {
+    "category": "food",
+    "vi": "Món đặc sản ở đây là gì?",
+    "en": "What's the local speciality?",
+    "zh": "这里的特色菜是什么？",
+    "ja": "ここの名物料理は何ですか？",
+    "ko": "이곳의 특산 음식은 무엇인가요?"
+  },
+  {
+    "category": "food",
+    "vi": "Tôi ăn chay.",
+    "en": "I'm vegetarian.",
+    "zh": "我是素食者。",
+    "ja": "私はベジタリアンです。",
+    "ko": "저는 채식주의자입니다."
+  },
+  {
+    "category": "food",
+    "vi": "Tôi bị dị ứng với đậu phộng.",
+    "en": "I'm allergic to peanuts.",
+    "zh": "我对花生过敏。",
+    "ja": "私はピーナッツアレルギーがあります。",
+    "ko": "저는 땅콩 알레르기가 있습니다."
+  },
+  {
+    "category": "food",
+    "vi": "Món này có hải sản không?",
+    "en": "Does this dish contain seafood?",
+    "zh": "这道菜里有海鲜吗？",
+    "ja": "この料理に魚介類は入っていますか？",
+    "ko": "이 음식에 해산물이 들어 있나요?"
+  },
+  {
+    "category": "food",
+    "vi": "Xin đừng cho ớt.",
+    "en": "No chilli, please.",
+    "zh": "请不要放辣椒。",
+    "ja": "唐辛子は入れないでください。",
+    "ko": "고추는 넣지 말아 주세요."
+  },
+  {
+    "category": "food",
+    "vi": "Tôi muốn gọi thêm một phần.",
+    "en": "I'd like another serving, please.",
+    "zh": "我想再点一份。",
+    "ja": "もう一人前お願いします。",
+    "ko": "한 그릇 더 주세요."
+  },
+  {
+    "category": "food",
+    "vi": "Cho tôi xin hóa đơn.",
+    "en": "Could I have the bill, please?",
+    "zh": "请给我账单。",
+    "ja": "お会計をお願いします。",
+    "ko": "계산서 주세요."
+  },
+  {
+    "category": "food",
+    "vi": "Quý khách có đặt bàn trước không?",
+    "en": "Do you have a reservation?",
+    "zh": "您有预订吗？",
+    "ja": "ご予約はされていますか？",
+    "ko": "예약하셨나요?"
+  },
+  {
+    "category": "shopping",
+    "vi": "Cái này giá bao nhiêu?",
+    "en": "How much is this?",
+    "zh": "这个多少钱？",
+    "ja": "これはいくらですか？",
+    "ko": "이것은 얼마인가요?"
+  },
+  {
+    "category": "shopping",
+    "vi": "Có thể thanh toán bằng thẻ không?",
+    "en": "Can I pay by card?",
+    "zh": "可以刷卡吗？",
+    "ja": "カードで支払えますか？",
+    "ko": "카드로 결제할 수 있나요?"
+  },
+  {
+    "category": "shopping",
+    "vi": "Chúng tôi nhận tiền mặt và chuyển khoản.",
+    "en": "We accept cash and bank transfers.",
+    "zh": "我们接受现金和银行转账。",
+    "ja": "現金と銀行振込が使えます。",
+    "ko": "현금과 계좌 이체를 받습니다."
+  },
+  {
+    "category": "shopping",
+    "vi": "Bạn có cần túi không?",
+    "en": "Do you need a bag?",
+    "zh": "您需要袋子吗？",
+    "ja": "袋は必要ですか？",
+    "ko": "봉투가 필요하세요?"
+  },
+  {
+    "category": "travel",
+    "vi": "Nhà vệ sinh ở đâu?",
+    "en": "Where is the restroom?",
+    "zh": "洗手间在哪里？",
+    "ja": "トイレはどこですか？",
+    "ko": "화장실이 어디에 있나요?"
+  },
+  {
+    "category": "travel",
+    "vi": "Đi thẳng rồi rẽ trái.",
+    "en": "Go straight and turn left.",
+    "zh": "直走，然后左转。",
+    "ja": "まっすぐ行って左に曲がってください。",
+    "ko": "직진한 다음 왼쪽으로 도세요."
+  },
+  {
+    "category": "travel",
+    "vi": "Tôi muốn đi chợ nổi Cái Răng.",
+    "en": "I'd like to go to Cai Rang Floating Market.",
+    "zh": "我想去丐冷水上市场。",
+    "ja": "カイラン水上マーケットへ行きたいです。",
+    "ko": "까이랑 수상 시장에 가고 싶어요."
+  },
+  {
+    "category": "travel",
+    "vi": "Tôi có thể gọi taxi ở đâu?",
+    "en": "Where can I get a taxi?",
+    "zh": "在哪里可以打车？",
+    "ja": "どこでタクシーに乗れますか？",
+    "ko": "어디에서 택시를 탈 수 있나요?"
+  },
+  {
+    "category": "travel",
+    "vi": "Tôi muốn mua vé.",
+    "en": "I'd like to buy a ticket.",
+    "zh": "我想买票。",
+    "ja": "切符を買いたいです。",
+    "ko": "표를 사고 싶어요."
+  },
+  {
+    "category": "travel",
+    "vi": "Địa điểm này cách đây bao xa?",
+    "en": "How far is this place from here?",
+    "zh": "这个地方离这里有多远？",
+    "ja": "ここからどのくらい離れていますか？",
+    "ko": "여기에서 얼마나 먼가요?"
+  },
+  {
+    "category": "travel",
+    "vi": "Quý khách muốn đi đâu?",
+    "en": "Where would you like to go?",
+    "zh": "您想去哪里？",
+    "ja": "どこへ行きたいですか？",
+    "ko": "어디에 가고 싶으세요?"
+  },
+  {
+    "category": "help",
+    "vi": "Bạn có cần giúp đỡ không?",
+    "en": "Do you need help?",
+    "zh": "您需要帮助吗？",
+    "ja": "お手伝いしましょうか？",
+    "ko": "도움이 필요하세요?"
+  },
+  {
+    "category": "help",
+    "vi": "Tôi không hiểu. Xin nói chậm hơn.",
+    "en": "I don't understand. Please speak more slowly.",
+    "zh": "我不明白，请说慢一点。",
+    "ja": "わかりません。もう少しゆっくり話してください。",
+    "ko": "이해하지 못했어요. 천천히 말씀해 주세요."
+  },
+  {
+    "category": "help",
+    "vi": "Xin hãy gọi cấp cứu.",
+    "en": "Please call an ambulance.",
+    "zh": "请叫救护车。",
+    "ja": "救急車を呼んでください。",
+    "ko": "구급차를 불러 주세요."
+  },
+  {
+    "category": "help",
+    "vi": "Tôi bị mất điện thoại.",
+    "en": "I've lost my phone.",
+    "zh": "我的手机丢了。",
+    "ja": "携帯電話をなくしました。",
+    "ko": "휴대전화를 잃어버렸어요."
+  },
+  {
+    "category": "help",
+    "vi": "Cảm ơn. Chúc quý khách một ngày tốt lành!",
+    "en": "Thank you. Have a wonderful day!",
+    "zh": "谢谢，祝您今天愉快！",
+    "ja": "ありがとうございます。良い一日を！",
+    "ko": "감사합니다. 좋은 하루 보내세요!"
+  }
+]

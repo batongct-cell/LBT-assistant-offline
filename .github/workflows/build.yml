@@ -1,0 +1,36 @@
+name: Android Full APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Validate offline content
+        run: python3 tests/validate_data.py
+      - name: Compile and lint full Android project
+        run: gradle --no-daemon assembleDebug lintDebug
+      - name: Verify and name installable debug APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/LBT-Assistant-Offline-v1.0.0-Full-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/LBT-Assistant-Offline-v1.0.0-Full-debug.apk
+          sha256sum dist/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LBT-Assistant-Offline-v1.0.0-Full
+          path: dist/*.apk
+          if-no-files-found: error
