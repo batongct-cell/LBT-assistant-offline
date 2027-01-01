@@ -30,7 +30,7 @@ jobs:
       - name: Validate offline content
         run: python3 tests/validate_data.py
       - name: Compile and lint full Android project
-        run: gradle --no-daemon assembleDebug lintDebug
+        run: gradle --no-daemon --max-workers=4 assembleDebug lintDebug
       - name: Verify and name installable debug APK
         run: |
           mkdir -p dist
