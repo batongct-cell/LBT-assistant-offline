@@ -1,4 +1,4 @@
-# LBT Assistant Offline — v1.0.0
+# LBT Assistant Offline — v1.0.1
 Android native Java UI, minimum Android 12 (API 31), compile/target API 35.
 Uses Google ML Kit on-device text translation and bundled text recognition (Latin, Chinese, Japanese, Korean), Android's on-device SpeechRecognizer and offline TTS voices. No login/API key. English is the ML Kit pivot; translation quality may vary. App does not store audio. Translation history can be disabled or deleted.
 ## Build
@@ -21,3 +21,8 @@ Install Android Studio, Android SDK 35, build-tools 35.0.0, and JDK 17 or 21. Se
 - Test in a noisy cafe, then in quiet room. Review translation accuracy with native speakers before live service. Never rely solely on translation for safety-critical details.
 ## Release
 Debug build is for testing only, not Play Store production. Use owner-controlled release signing key for official releases. No independent Whisper model or automatic continuous listening; Android device on-device recognizer is used. Turn-taking auto mode depends on successful offline TTS.
+
+
+### V1.0.1 — đàm thoại
+- Gói mic Vosk tải riêng cho Việt, Anh, Trung, Nhật, Hàn, từ https://alphacephei.com/vosk/models (Apache 2.0); không gửi âm thanh qua mạng. Các ngôn ngữ khác dùng Android on-device recognizer.
+- Nhấn mic của người nói, dừng khi nói xong; nhận dạng, dịch và tự đọc bản dịch. Nút loa cho cả hai ngôn ngữ. Giọng đọc TTS offline của Android phải cài riêng.

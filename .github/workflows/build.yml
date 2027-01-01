@@ -34,11 +34,12 @@ jobs:
       - name: Verify and name installable debug APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/LBT-Assistant-Offline-v1.0.0-Full-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/LBT-Assistant-Offline-v1.0.0-Full-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/LBT-Assistant-Offline-v1.0.1-Full-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/LBT-Assistant-Offline-v1.0.1-Full-debug.apk
           sha256sum dist/*.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: LBT-Assistant-Offline-v1.0.0-Full
+          name: LBT-Assistant-Offline-v1.0.1-Full
           path: dist/*.apk
           if-no-files-found: error
+
