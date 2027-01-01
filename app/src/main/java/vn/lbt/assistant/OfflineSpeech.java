@@ -18,6 +18,7 @@ final class OfflineSpeech {
         "vi","vosk-model-small-vn-0.4", "en","vosk-model-small-en-us-0.15",
         "zh","vosk-model-small-cn-0.22", "ja","vosk-model-small-ja-0.22",
         "ko","vosk-model-small-ko-0.22");
+    interface Turn {void cancel();void finish();}
     interface Progress { void update(int percent); }
     interface Listener { void partial(String text); void result(String text); void error(String message); }
     static File directory(Context c,String code) {return new File(c.getFilesDir(),"speech/"+PACKS.get(code));}
@@ -56,12 +57,12 @@ final class OfflineSpeech {
             progress.update(100);
         }finally{conn.disconnect();delete(temp);}
     }
-    static final class Session implements Runnable {
+    static final class Session implements Turn,Runnable {
         final Context context;final String code;final Listener listener;
         volatile boolean cancelled=false,finish=false;
         Session(Context c,String code,Listener l){context=c.getApplicationContext();this.code=code;listener=l;}
-        void cancel(){cancelled=true;}
-        void finish(){finish=true;}
+        public void cancel(){cancelled=true;}
+        public void finish(){finish=true;}
         @Override @android.annotation.SuppressLint("MissingPermission") public void run(){
             AudioRecord recorder=null;
             try(Model model=new Model(directory(context,code).getAbsolutePath());Recognizer recognizer=new Recognizer(model,16000.0f)){
@@ -83,3 +84,4 @@ final class OfflineSpeech {
         }
     }
 }
+

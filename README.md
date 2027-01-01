@@ -26,3 +26,30 @@ Debug build is for testing only, not Play Store production. Use owner-controlled
 ### V1.0.1 — đàm thoại
 - Gói mic Vosk tải riêng cho Việt, Anh, Trung, Nhật, Hàn, từ https://alphacephei.com/vosk/models (Apache 2.0); không gửi âm thanh qua mạng. Các ngôn ngữ khác dùng Android on-device recognizer.
 - Nhấn mic của người nói, dừng khi nói xong; nhận dạng, dịch và tự đọc bản dịch. Nút loa cho cả hai ngôn ngữ. Giọng đọc TTS offline của Android phải cài riêng.
+
+
+## 1.1.0 – AI Voice
+- **AI accuracy** (default): Vietnamese uses quantized PhoWhisper Small; English,
+  Chinese, Japanese, Korean and other supported languages use one shared multilingual
+  Whisper Small. Downloads are about 190 MB each, HTTPS + SHA-256 verification.
+  No audio is uploaded; recognition uses a native whisper.cpp CPU engine.
+- **Quick**: previous Vosk models; **device mic**: Android on-device recognition.
+- Noise suppression is requested if supported, with adaptive silence detection;
+  manual Finish speaking remains available. Review before translating is optional.
+  The source sentence can also be corrected after translation.
+- The APK supports arm64-v8a and x86_64, Android 12+. Install Android NDK
+  28.2.13676358 and CMake 3.22.1 to build. CMake fetches whisper.cpp v1.8.2
+  from https://github.com/ggml-org/whisper.cpp (MIT).
+- PhoWhisper: Thanh-Thien Le, Linh The Nguyen and Dat Quoc Nguyen,
+  *PhoWhisper: Automatic Speech Recognition for Vietnamese*, ICLR Tiny Papers 2024.
+  Source checkpoint and BSD-3-Clause license: https://github.com/VinAIResearch/PhoWhisper.
+  Quantized GGML weights from https://huggingface.co/byteview-co/zizi-models
+  (only ggml-phowhisper-small-q5_1.bin, not proprietary Zizi weights).
+  Whisper (MIT): https://github.com/openai/whisper; converted GGML weights:
+  https://huggingface.co/ggerganov/whisper.cpp. Models are separately downloaded,
+  not bundled in the APK.
+- Device acceptance: download both AI models, translation models and offline
+  text-to-speech voices. Turn on airplane mode; test each direction for Vietnamese,
+  English, Mandarin, Japanese and Korean in a quiet environment, then cafe noise.
+  Check transcription, translation, voice, manual Finish, cancellation and correction.
+  Do not claim benchmark accuracy from build-only checks. Log observed errors and latency.

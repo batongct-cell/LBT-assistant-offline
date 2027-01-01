@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.22)
+project(lbt_ai_voice LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(GGML_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+add_compile_options(-O3)
+include(FetchContent)
+FetchContent_Declare(whisper_engine
+  GIT_REPOSITORY https://github.com/ggml-org/whisper.cpp.git
+  GIT_TAG v1.8.2
+  GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(whisper_engine)
+add_library(lbtwhisper SHARED ai_voice.cpp)
+target_link_libraries(lbtwhisper PRIVATE whisper log android)
+target_link_options(lbtwhisper PRIVATE "-Wl,-z,max-page-size=16384")
