@@ -9,7 +9,7 @@ CPP=ROOT/'app/src/main/cpp/ai_voice.cpp'
 class VoiceTests(unittest.TestCase):
     def test_checksums_and_language_routes(self):
         src=(JAVA/'AiSpeech.java').read_text()
-        self.assertEqual(len(re.findall(r'(?:VI|MULTI)_SHA="[0-9a-f]{64}"',src)),2)
+        self.assertEqual(len(re.findall(r'(?:VI|MULTI|BASE)_SHA="[0-9a-f]{64}"',src)),3)
         self.assertIn('hash(code).equals(actual.toString())',src)
         languages=re.search(r'LANGUAGES="([^"]+)"',src).group(1).split()
         self.assertTrue({'vi','en','zh','ja','ko'}.issubset(languages))
@@ -20,7 +20,7 @@ class VoiceTests(unittest.TestCase):
         self.assertIn('params.translate = false',n)
         self.assertIn('params.language = language.c_str()',n)
         self.assertIn('String from=side==0?left:right,to=side==0?right:left',a)
-        self.assertIn('startAiMic(from,to)',a)
+        self.assertIn('startAiMic(from,to,pack)',a)
         self.assertIn('recognized(text,from,to)',a)
         self.assertIn('else translate(value,from,to,true)',a)
     def test_review_and_fallback(self):
@@ -31,7 +31,8 @@ class VoiceTests(unittest.TestCase):
     def test_native_pcm_cap_and_voice_end(self):
         a=(JAVA/'AiSpeech.java').read_text()
         self.assertIn('16000*25',a)
-        self.assertIn('now-lastVoice>1450',a)
+        self.assertIn('now-lastVoice>1100',a)
         self.assertIn('if(!heard||count<6400)',a)
         self.assertIn('NoiseSuppressor.isAvailable()',a)
 if __name__=='__main__':unittest.main(verbosity=2)
+

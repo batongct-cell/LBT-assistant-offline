@@ -8,6 +8,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.os.*;
@@ -38,9 +40,9 @@ public class MainActivity extends Activity {
     boolean english=false, dark=false, autoSpeak=true, autoTurn=false, busy=false, recording=false, ttsReady=false, saveHistory=true;
     int current=0, seq=0, listeningSide=0; String left="vi", right="en";
     String lastSource="",lastTarget="", lastSrcCode="vi", lastDstCode="en";
-    OfflineSpeech.Turn offlineSession; String speechMode="ai"; boolean reviewSpeech=false,reduceNoise=true; boolean voiceSettingsOpened=false; int voiceGeneration=0; Runnable pendingVoice; boolean ttsInitializing=false;
+    OfflineSpeech.Turn offlineSession; String speechMode="auto",fallbackMode="ai"; boolean networkSpeechAllowed=false; boolean reviewSpeech=false,reduceNoise=true; boolean voiceSettingsOpened=false; int voiceGeneration=0; Runnable pendingVoice; boolean ttsInitializing=false;
     String inputDraft=""; EditText input; SpeechRecognizer recognizer; TextToSpeech tts;
-    Translator active; final RemoteModelManager models=RemoteModelManager.getInstance();
+    final LinkedHashMap<String,Translator> translators=new LinkedHashMap<>(4,.75f,true); final RemoteModelManager models=RemoteModelManager.getInstance();
     Set<String> installed=new HashSet<>();
     JSONArray phrases=new JSONArray(), places=new JSONArray(), history=new JSONArray();
     LinkedHashMap<String,String> lang=new LinkedHashMap<>();
@@ -53,7 +55,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         prefs=getSharedPreferences("lbt",MODE_PRIVATE);
         english=prefs.getBoolean("english",false); dark=prefs.getBoolean("dark",false); autoSpeak=prefs.getBoolean("speak",true);
-        speechMode=prefs.getString("speechMode","ai");reviewSpeech=prefs.getBoolean("reviewSpeech",false);reduceNoise=prefs.getBoolean("reduceNoise",true);
+        speechMode=prefs.getString("hybridMode","auto");fallbackMode=prefs.getString("fallbackMode","ai");networkSpeechAllowed=prefs.getBoolean("networkSpeechAllowed",false);reviewSpeech=prefs.getBoolean("reviewSpeech",false);reduceNoise=prefs.getBoolean("reduceNoise",true);
         autoTurn=prefs.getBoolean("autoTurn",false); saveHistory=prefs.getBoolean("historyEnabled",true);
         left=prefs.getString("left","vi"); right=prefs.getString("right","en");
         setupLanguages();
@@ -92,7 +94,7 @@ public class MainActivity extends Activity {
         applyTheme();input=null;status=null;root=col();root.setBackgroundColor(bg);root.setPadding(0,0,0,0);
         root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets k=i.getInsets(WindowInsets.Type.ime());v.setPadding(a.left,a.top,a.right,Math.max(a.bottom,k.bottom));return WindowInsets.CONSUMED;});
         LinearLayout head=row();head.setPadding(dp(18),dp(10),dp(18),dp(8));TextView logo=txt("LBT",18,WHITE,true);logo.setGravity(Gravity.CENTER);logo.setBackground(shape(TEAL,12,0)); head.addView(logo,new LinearLayout.LayoutParams(dp(46),dp(46)));
-        LinearLayout brand=col();brand.setPadding(dp(11),0,0,0);add(brand,txt("LBT Assistant",19,ink,true));add(brand,txt(t("Trợ lý offline • v1.1.0","Offline assistant • v1.1.0"),12,sub,false));head.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout brand=col();brand.setPadding(dp(11),0,0,0);add(brand,txt("LBT Assistant",19,ink,true));add(brand,txt(t("Trợ lý offline • v1.2.0","Offline assistant • v1.2.0"),12,sub,false));head.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
         TextView toggle=button(english?"VI":"EN",surface,ink,()->{stash();english=!english;prefs.edit().putBoolean("english",english).apply();render();});head.addView(toggle,new LinearLayout.LayoutParams(dp(52),dp(42)));add(root,head);
         scroll=new ScrollView(this);scroll.setFillViewport(true);body=col();body.setPadding(dp(16),dp(6),dp(16),dp(10));scroll.addView(body);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(current==0)conversation();else if(current==1)phrasebook();else if(current==2)travel();else if(current==3)languagePacks();else settings();
@@ -109,6 +111,7 @@ public class MainActivity extends Activity {
         add(c,txt(t("* Gói nhận giọng AI và giọng đọc là hai gói riêng.","* AI recognition and voice use separate models."),12,sub,false));
         LinearLayout voice=card(body);add(voice,txt(t("Đàm thoại hai chiều","Two-way conversation"),20,ink,true));
         add(voice,button(t("Nhận dạng: ","Recognition: ")+speechModeLabel()+" ▾",surface,ink,()->chooseSpeechMode()));
+        add(voice,txt((hasInternet()?t("Có Internet","Internet available"):t("Không Internet","No Internet"))+" · "+t("Dịch văn bản trên máy","Text translation on device"),13,sub,false));
         pair(voice,button("🎙 "+t("Nói","Speak")+"\n"+name(left)+" → "+name(right),TEAL,WHITE,()->mic(0)),button("🎙 "+t("Nói","Speak")+"\n"+name(right)+" → "+name(left),BLUE,WHITE,()->mic(1)));
         add(voice,txt(t("Bấm mic của mình, nói một câu rồi ngừng. App tự dịch và đọc cho người kia.","Tap your microphone, say a sentence, then pause. The app translates and speaks."),13,sub,false));
         gap(voice,8);pair(voice,button(t("✓ Nói xong","✓ Finish speaking"),surface,ink,()->{if(offlineSession!=null){offlineSession.finish();sayStatus(t("Đang nhận dạng…","Recognizing…"));}else if(recognizer!=null){recognizer.stopListening();}else{autoCycleCancel();sayStatus(t("Đã dừng.","Stopped."));}}),button(autoTurn?t("Tự động: Bật","Auto-turn: ON"):t("Tự động: Tắt","Auto-turn: OFF"),surface,ink,()->{autoTurn=!autoTurn;prefs.edit().putBoolean("autoTurn",autoTurn).apply();if(!autoTurn&&!recording)autoCycleCancel();stash();render();}));
@@ -134,31 +137,79 @@ public class MainActivity extends Activity {
         if(!ready(from)||!ready(to)){toast(t("Hãy tải gói dịch trước.","Download translation models first."));return;}
         stash();busy=true;String src=value;int token=++seq;
         sayStatus(t("Đang dịch trên thiết bị…","Translating on device…"));
-        if(active!=null)active.close();
-        final Translator translator=Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build());active=translator;
+        final Translator translator=translatorFor(from,to);
         translator.translate(src).addOnSuccessListener(result->{busy=false;lastSource=src;lastTarget=result;lastSrcCode=from;lastDstCode=to;if(saveHistory)addHistory(src,result,from,to);
             sayStatus(t("Đã dịch ngoại tuyến.","Translated on device."));if(current==0){stash();render();scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));}
             if(autoSpeak&&token==seq){Runnable next=speech&&autoTurn?()->{if(token==seq&&current==0)handler.postDelayed(()->{if(token==seq&&current==0)mic(to.equals(left)?0:1);},450);}:null;speak(result,to,next);}
-        }).addOnFailureListener(e->{busy=false;sayStatus(t("Dịch thất bại: ","Translation failed: ")+e.getLocalizedMessage());toast(statusMessage);}).addOnCompleteListener(task->{translator.close();if(active==translator)active=null;});
+        }).addOnFailureListener(e->{busy=false;sayStatus(t("Dịch thất bại: ","Translation failed: ")+e.getLocalizedMessage());toast(statusMessage);});
     }
-    Intent speechIntent(String code){Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,locale(code).toLanguageTag());i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);return i;}
+    Translator translatorFor(String from,String to){
+        String key=from+"-"+to;Translator existing=translators.get(key);if(existing!=null)return existing;
+        while(translators.size()>=2){Iterator<Translator> i=translators.values().iterator();Translator old=i.next();i.remove();old.close();}
+        Translator created=Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build());translators.put(key,created);return created;
+    }
+    void clearTranslators(){for(Translator v:translators.values())v.close();translators.clear();}
+    boolean hasInternet(){try{ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);NetworkCapabilities n=cm==null?null:cm.getNetworkCapabilities(cm.getActiveNetwork());return n!=null&&n.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);}catch(Exception e){return false;}}
+    Intent speechIntent(String code){return speechIntent(code,true);}
+    Intent speechIntent(String code,boolean offline){Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,locale(code).toLanguageTag());i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,offline);i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);return i;}
     void mic(int side){
         if(busy||recording)return;autoCycleCancel();String from=side==0?left:right,to=side==0?right:left;
         if(!ready(from)||!ready(to)){new AlertDialog.Builder(this).setTitle(t("Cần gói dịch","Translation packs required")).setMessage(t("Tải gói dịch cho cặp ngôn ngữ này trước khi đàm thoại.","Download translation packs for this language pair before speaking.")).setPositiveButton(t("Tải gói dịch","Download translation packs"),(d,w)->downloadPair()).setNegativeButton(t("Hủy","Cancel"),null).show();return;}
         if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pendingSide=side;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},MIC_PERMISSION);return;}
-        if("system".equals(speechMode)){systemMic(side,from,to);return;}
-        if("ai".equals(speechMode)&&AiSpeech.supports(from)){
-            if(AiSpeech.installed(this,from)){startAiMic(from,to);return;}
-            new AlertDialog.Builder(this).setTitle(AiSpeech.label(from)+" · "+name(from))
-                .setMessage(t("Tải mô hình AI khoảng 190 MB một lần qua Internet. Sau đó app nhận giọng trực tiếp trên máy. Tiếng Việt dùng mô hình riêng; các tiếng khác dùng chung Whisper Small.","Download the ~190 MB model once online. Recognition then runs on device. Vietnamese uses its own model; other supported languages share Whisper Small."))
-                .setPositiveButton(t("Tải gói AI","Download AI model"),(d,w)->downloadAi(from,()->mic(side)))
+        if("auto".equals(speechMode)||"online".equals(speechMode)){
+            if(hasInternet()&&SpeechRecognizer.isRecognitionAvailable(this)){
+                if(networkSpeechAllowed){onlineMic(side,from,to);return;}
+                new AlertDialog.Builder(this).setTitle(t("Cho phép nhận giọng qua Internet?","Allow network speech recognition?"))
+                    .setMessage(t("Bộ nhận giọng Android có thể gửi âm thanh đến dịch vụ của hệ thống. LBT không dùng máy chủ công ty; bản dịch văn bản vẫn xử lý trên máy. Bạn có thể tắt quyền này trong Cài đặt.","Android speech recognition may send audio to its provider. LBT uses no company server; text translation stays on device. Disable this in Settings."))
+                    .setPositiveButton(t("Cho phép","Allow"),(d,w)->{networkSpeechAllowed=true;prefs.edit().putBoolean("networkSpeechAllowed",true).apply();if(hasInternet())onlineMic(side,from,to);else localMic(side,from,to,fallbackMode);})
+                    .setNegativeButton(t("Chỉ offline","Offline only"),(d,w)->localMic(side,from,to,fallbackMode)).show();return;
+            }
+            localMic(side,from,to,fallbackMode);return;
+        }
+        localMic(side,from,to,speechMode);
+    }
+    void localMic(int side,String from,String to,String mode){
+        if(busy||recording)return;
+        if("system".equals(mode)){systemMic(side,from,to);return;}
+        if(("ai".equals(mode)||"base".equals(mode))&&AiSpeech.supports(from)){
+            String pack="base".equals(mode)?"base":from;
+            if(AiSpeech.installed(this,pack)){startAiMic(from,to,pack);return;}
+            if(!hasInternet()){
+                if(AiSpeech.installed(this,from)){startAiMic(from,to,from);return;}
+                if(AiSpeech.installed(this,"base")){startAiMic(from,to,"base");return;}
+                if(OfflineSpeech.installed(this,from)){startOfflineMic(from,to);return;}
+                if(SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){systemMic(side,from,to);return;}
+                sayStatus(t("Chưa có gói mic offline. Hãy tải gói AI khi có mạng.","No offline speech model. Download an AI pack when online."));return;
+            }
+            new AlertDialog.Builder(this).setTitle(AiSpeech.label(pack)+" · "+name(from))
+                .setMessage("base".equals(pack)?t("Whisper Base khoảng 60 MB, ưu tiên tốc độ; tiếng Việt có thể kém chính xác hơn PhoWhisper.","Whisper Base approx. 60 MB, faster; Vietnamese may be less accurate than PhoWhisper."):t("Tải mô hình AI khoảng 190 MB một lần. Sau đó nhận giọng offline.","Download the ~190 MB AI model once for offline recognition."))
+                .setPositiveButton(t("Tải gói AI","Download AI model"),(d,w)->downloadAi(pack,()->localMic(side,from,to,mode)))
                 .setNeutralButton(t("Dùng mic nhanh","Use quick mic"),(d,w)->quickMic(side,from,to))
                 .setNegativeButton(t("Hủy","Cancel"),null).show();return;
         }
         quickMic(side,from,to);
     }
+    void onlineMic(int side,String from,String to){
+        if(!networkSpeechAllowed||!hasInternet()||!SpeechRecognizer.isRecognitionAvailable(this)){localMic(side,from,to,fallbackMode);return;}
+        try{
+            stopRecording();final SpeechRecognizer r=SpeechRecognizer.createSpeechRecognizer(this);recognizer=r;recording=true;listeningSide=side;
+            final int token=seq;
+            final Runnable fallback=()->{if(recognizer!=r||seq!=token)return;stopRecording();sayStatus(t("Chuyển sang offline – hãy nói lại.","Switching offline – please repeat."));toast(statusMessage);handler.postDelayed(()->{if(seq==token&&!recording&&current==0&&!isFinishing()&&!isDestroyed())localMic(side,from,to,fallbackMode);},350);};
+            final Runnable checkNetwork=new Runnable(){public void run(){if(recognizer!=r||seq!=token)return;if(!hasInternet()){fallback.run();return;}handler.postDelayed(this,800);}};
+            r.setRecognitionListener(new RecognitionListener(){
+                public void onReadyForSpeech(Bundle b){if(recognizer==r)sayStatus(t("Đang nghe (ưu tiên Internet) ","Listening (network preferred) ")+name(from)+"…");}
+                public void onBeginningOfSpeech(){} public void onRmsChanged(float rms){}public void onBufferReceived(byte[] b){}
+                public void onEndOfSpeech(){if(recognizer==r){sayStatus(t("Đang nhận dạng qua hệ thống…","System recognition in progress…"));handler.postDelayed(fallback,5500);}}
+                public void onError(int error){if(recognizer==r)fallback.run();}
+                public void onResults(Bundle b){if(recognizer!=r)return;ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a==null||a.isEmpty()||a.get(0).trim().isEmpty()){fallback.run();return;}stopRecording();recognized(a.get(0),from,to);}
+                public void onPartialResults(Bundle b){if(recognizer!=r)return;ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);if(a!=null&&!a.isEmpty())sayStatus(a.get(0));} public void onEvent(int type,Bundle b){}
+            });
+            r.startListening(speechIntent(from,false));sayStatus(t("Đang mở mic ưu tiên Internet…","Opening network-preferred microphone…"));handler.postDelayed(checkNetwork,800);handler.postDelayed(fallback,30000);
+        }catch(Exception e){stopRecording();toast(t("Mic hệ thống không khả dụng. Chuyển offline.","System recognition unavailable. Switching offline."));localMic(side,from,to,fallbackMode);}
+    }
     void quickMic(int side,String from,String to){
         if(OfflineSpeech.installed(this,from)){startOfflineMic(from,to);return;}
+        if(!hasInternet()){if(AiSpeech.installed(this,"base")&&AiSpeech.supports(from)){startAiMic(from,to,"base");return;}if(AiSpeech.installed(this,from)){startAiMic(from,to,from);return;}systemMic(side,from,to);return;}
         if(OfflineSpeech.PACKS.containsKey(from)){
             new AlertDialog.Builder(this).setTitle(t("Chuẩn bị mic offline","Prepare offline microphone")+" · "+name(from))
                 .setMessage(t("Tải gói nhận giọng riêng của LBT (Vosk) một lần qua Internet, sau đó không cần mạng. Gói này độc lập với gói dịch.","Download the LBT speech model (Vosk) once online, then use it offline. Separate from translation models."))
@@ -175,10 +226,12 @@ public class MainActivity extends Activity {
             public void error(String message){handler.post(()->{if(seq!=token||offlineSession==null)return;offlineSession=null;recording=false;sayStatus(t("Mic offline lỗi: ","Offline microphone error: ")+message);toast(statusMessage);});}
         });offlineSession=session;new Thread(session,"lbt-offline-mic").start();
     }
-    String speechModeLabel(){return "ai".equals(speechMode)?t("AI chính xác","AI accuracy"):"quick".equals(speechMode)?t("Vosk nhanh","Vosk quick"):t("Mic hệ thống offline","Offline device mic");}
-    void chooseSpeechMode(){if(busy||recording)return;String[] modes={"ai","quick","system"};String[] labels={t("AI chính xác – PhoWhisper / Whisper","AI accuracy – PhoWhisper / Whisper"),t("Nhanh – Vosk / mic hệ thống","Quick – Vosk / device mic"),t("Mic hệ thống offline","Offline device mic")};
+    String speechModeLabel(){return modeLabel(speechMode);}
+    String modeLabel(String mode){switch(mode){case "auto":return t("Tự động Online / Offline","Auto Online / Offline");case "online":return t("Ưu tiên Internet","Network preferred");case "base":return t("AI cân bằng – Whisper Base","Balanced AI – Whisper Base");case "quick":return t("Vosk nhanh","Vosk quick");case "system":return t("Mic hệ thống offline","Offline device mic");default:return t("AI chính xác","AI accuracy");}}
+    void chooseFallback(){if(busy||recording)return;String[] values={"ai","base","quick","system"};String[] names=Arrays.stream(values).map(this::modeLabel).toArray(String[]::new);new AlertDialog.Builder(this).setTitle(t("Khi mất mạng","When offline")).setSingleChoiceItems(names,Arrays.asList(values).indexOf(fallbackMode),(d,i)->{fallbackMode=values[i];prefs.edit().putString("fallbackMode",fallbackMode).apply();d.dismiss();stash();render();}).setNegativeButton(t("Đóng","Close"),null).show();}
+    void chooseSpeechMode(){if(busy||recording)return;String[] modes={"auto","online","ai","base","quick","system"};String[] labels=Arrays.stream(modes).map(this::modeLabel).toArray(String[]::new);
         int selected=Arrays.asList(modes).indexOf(speechMode);
-        new AlertDialog.Builder(this).setTitle(t("Chọn bộ nhận dạng","Choose speech engine")).setSingleChoiceItems(labels,selected,(d,i)->{speechMode=modes[i];prefs.edit().putString("speechMode",speechMode).apply();d.dismiss();stash();render();}).setNegativeButton(t("Đóng","Close"),null).show();}
+        new AlertDialog.Builder(this).setTitle(t("Chọn bộ nhận dạng","Choose speech engine")).setSingleChoiceItems(labels,selected,(d,i)->{speechMode=modes[i];prefs.edit().putString("hybridMode",speechMode).apply();d.dismiss();stash();render();}).setNegativeButton(t("Đóng","Close"),null).show();}
     void recognized(String value,String from,String to){if(reviewSpeech)editRecognized(value,from,to,true);else translate(value,from,to,true);}
     void editRecognized(String value,String from,String to,boolean speech){
         if(busy||recording)return;EditText edit=new EditText(this);edit.setText(value);edit.setTextSize(19);edit.setMinLines(2);edit.setPadding(dp(18),dp(14),dp(18),dp(14));
@@ -186,10 +239,10 @@ public class MainActivity extends Activity {
             .setPositiveButton(t("Dịch và đọc","Translate and speak"),(d,w)->translate(edit.getText().toString(),from,to,speech))
             .setNegativeButton(t("Hủy","Cancel"),null).show();
     }
-    void startAiMic(String from,String to){
+    void startAiMic(String from,String to,String pack){
         recording=true;sayStatus(t("Đang mở mic AI…","Opening AI microphone…"));final int token=seq;
-        AiSpeech.Session session=new AiSpeech.Session(this,from,reduceNoise,new AiSpeech.Listener(){
-            public void listening(){handler.post(()->{if(recording&&seq==token)sayStatus(t("Đang nghe ","Listening in ")+name(from)+" · "+AiSpeech.label(from));});}
+        AiSpeech.Session session=new AiSpeech.Session(this,from,pack,reduceNoise,new AiSpeech.Listener(){
+            public void listening(){handler.post(()->{if(recording&&seq==token)sayStatus(t("Đang nghe ","Listening in ")+name(from)+" · "+AiSpeech.label(pack));});}
             public void processing(){handler.post(()->{if(recording&&seq==token)sayStatus(t("AI đang nhận dạng trên máy…","AI recognizing on device…"));});}
             public void result(String text){handler.post(()->{if(seq!=token||offlineSession==null)return;offlineSession=null;recording=false;if(text.isEmpty())sayStatus(t("Không nghe rõ. Bấm mic và nói lại.","No speech recognized. Tap and try again."));else recognized(text,from,to);});}
             public void error(String message){handler.post(()->{if(seq!=token||offlineSession==null)return;offlineSession=null;recording=false;sayStatus(t("AI lỗi: ","AI error: ")+message);new AlertDialog.Builder(MainActivity.this).setTitle(t("Không nhận được giọng AI","AI speech unavailable")).setMessage(statusMessage+"\n"+t("Có thể đổi sang Vosk hoặc mic hệ thống trong màn hình Dịch.","You can switch to Vosk or the device mic on Translate.")).setPositiveButton(t("Chọn bộ nhận dạng","Choose engine"),(d,w)->chooseSpeechMode()).setNegativeButton(t("Đóng","Close"),null).show();});}
@@ -197,12 +250,12 @@ public class MainActivity extends Activity {
     }
     void downloadAi(String code,Runnable then){
         if(busy||recording)return;busy=true;ProgressDialog dialog=new ProgressDialog(this);
-        dialog.setTitle(t("Tải ","Download ")+AiSpeech.label(code));dialog.setMessage(t("Khoảng 190 MB · kiểm tra SHA-256 trước khi cài","Approx. 190 MB · SHA-256 verified before install"));dialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);dialog.setMax(100);dialog.setCancelable(false);dialog.show();
+        dialog.setTitle(t("Tải ","Download ")+AiSpeech.label(code));dialog.setMessage(("base".equals(code)?t("Khoảng 60 MB","Approx. 60 MB"):t("Khoảng 190 MB","Approx. 190 MB"))+" · SHA-256");dialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);dialog.setMax(100);dialog.setCancelable(false);dialog.show();
         new Thread(()->{try{AiSpeech.download(this,code,p->handler.post(()->dialog.setProgress(p)));handler.post(()->{if(isFinishing()||isDestroyed())return;busy=false;dialog.dismiss();toast(t("Gói AI đã xác minh và lưu offline.","AI model verified and installed offline."));if(then!=null)then.run();else{stash();render();}});}
         catch(Exception|LinkageError e){handler.post(()->{if(isFinishing()||isDestroyed())return;busy=false;dialog.dismiss();toast(t("Không tải được AI: ","AI download failed: ")+e.getMessage());});}},"ai-model-download").start();
     }
     void aiPack(String code){
-        if(busy||recording)return;boolean ready=AiSpeech.installed(this,code);String message="vi".equals(code)?t("Mô hình chuyên tiếng Việt · khoảng 190 MB.","Vietnamese-specific model · approx. 190 MB."):t("Mô hình dùng chung cho các ngôn ngữ Whisper hỗ trợ, chỉ tải một lần · khoảng 190 MB.","One shared model for supported Whisper languages · approx. 190 MB.");
+        if(busy||recording)return;boolean ready=AiSpeech.installed(this,code);String message="base".equals(code)?t("Whisper Base đa ngôn ngữ · khoảng 60 MB. Nhanh hơn dự kiến nhưng có thể giảm độ chính xác.","Multilingual Whisper Base · approx. 60 MB. Expected faster but potentially less accurate."):"vi".equals(code)?t("Mô hình chuyên tiếng Việt · khoảng 190 MB.","Vietnamese-specific model · approx. 190 MB."):t("Mô hình dùng chung cho các ngôn ngữ Whisper hỗ trợ, chỉ tải một lần · khoảng 190 MB.","One shared model for supported Whisper languages · approx. 190 MB.");
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(AiSpeech.label(code)).setMessage(message+"\n"+(ready?t("✓ Đã cài, SHA-256 đã xác minh.","✓ Installed, SHA-256 verified."):t("Chưa cài.","Not installed."))).setPositiveButton(ready?t("Tải lại","Redownload"):t("Tải gói AI","Download"),(d,w)->downloadAi(code,null)).setNegativeButton(t("Đóng","Close"),null);
         if(ready)b.setNeutralButton(t("Xóa gói","Remove"),(d,w)->new AlertDialog.Builder(this).setMessage(t("Xóa mô hình AI? Mô hình dùng chung sẽ bị xóa cho tất cả ngôn ngữ liên quan.","Remove this AI model? Shared model is removed for all associated languages.")).setPositiveButton(t("Xóa","Remove"),(dd,ww)->{try{AiSpeech.remove(this,code);AiSpeech.releaseAsync();render();}catch(Exception e){toast(e.getMessage());}}).setNegativeButton(t("Hủy","Cancel"),null).show());b.show();
     }
@@ -296,7 +349,7 @@ public class MainActivity extends Activity {
     void languagePacks(){
         title(body,t("Kho ngôn ngữ","Language models"),t("Dịch văn bản offline • quản lý bộ nhớ","Offline text translation • manage storage"));
         LinearLayout info=card(body);add(info,txt(t("Chuẩn bị trước khi đón khách","Prepare before welcoming guests"),19,ink,true));add(info,txt(t("ML Kit quản lý mô hình dịch. Phiên bản chính xác không được API công khai; có thể kiểm tra gói đã cài hoặc yêu cầu tải lại. Giọng nói/đọc là gói độc lập của thiết bị.","ML Kit manages translation models. Exact model versions are not exposed; check installed packs or request a fresh download. Recognition and voices are separate device models."),14,sub,false));pair(info,button(t("↻ Kiểm tra gói","↻ Check models"),TEAL,WHITE,()->refreshModels(true)),button(t("Gói giọng đọc","Voice settings"),surface,ink,()->openVoiceSettings()));
-        LinearLayout ai=card(body);add(ai,txt(t("Gói AI nhận dạng","AI recognition models"),19,ink,true));add(ai,txt(t("AI không gửi âm thanh lên máy chủ. Hai mô hình tải một lần; giọng đọc TTS vẫn là gói riêng.","AI does not send audio to a server. Download two models once; TTS voices remain separate."),14,sub,false));pair(ai,button("PhoWhisper • "+(AiSpeech.installed(this,"vi")?"✓":"↓"),TEAL,WHITE,()->aiPack("vi")),button("Whisper • "+(AiSpeech.installed(this,"en")?"✓":"↓"),BLUE,WHITE,()->aiPack("en")));
+        LinearLayout ai=card(body);add(ai,txt(t("Gói AI nhận dạng","AI recognition models"),19,ink,true));add(ai,txt(t("AI offline không gửi âm thanh. Tải Small cho độ chính xác hoặc Base cho tốc độ; giọng đọc TTS là gói riêng.","Offline AI does not send audio. Download Small for accuracy or Base for speed; TTS voices are separate."),14,sub,false));pair(ai,button("PhoWhisper • "+(AiSpeech.installed(this,"vi")?"✓":"↓"),TEAL,WHITE,()->aiPack("vi")),button("Whisper • "+(AiSpeech.installed(this,"en")?"✓":"↓"),BLUE,WHITE,()->aiPack("en")));add(ai,button("Whisper Base (60 MB) · "+(AiSpeech.installed(this,"base")?"✓":"↓"),surface,ink,()->aiPack("base")));
         LinearLayout list=col();searchBox(body,langSearch,t("Tìm ngôn ngữ…","Find languages…"),q->{langSearch=q;fillLanguages(list);});add(body,list);fillLanguages(list);
         add(body,txt("Translation by Google",11,sub,false));
     }
@@ -304,29 +357,31 @@ public class MainActivity extends Activity {
         pair(p,button(ready(c)?t("Tải lại","Refresh download"):t("↓ Tải gói","↓ Download"),TEAL,WHITE,()->{if(busy||recording)return;if(ready(c))new AlertDialog.Builder(this).setTitle(t("Tải lại mô hình?","Refresh model?")).setMessage(t("Xóa gói cũ rồi tải lại qua Internet; không đảm bảo có phiên bản mới.","Deletes the current pack and downloads again; a newer version is not guaranteed.")).setNegativeButton(t("Hủy","Cancel"),null).setPositiveButton(t("Tải lại","Refresh"),(d,w)->removeModel(c,true)).show();else downloadMany(Collections.singletonList(c),0);}),button(t("Xóa","Delete"),surface,ink,()->{if(!ready(c)||busy||recording)return;new AlertDialog.Builder(this).setMessage(t("Xóa gói dịch ","Delete translation model ")+name(c)+"?").setNegativeButton(t("Hủy","Cancel"),null).setPositiveButton(t("Xóa","Delete"),(d,w)->removeModel(c,false)).show();}));}
         gap(p,5);if(AiSpeech.supports(c)){add(p,txt(AiSpeech.label(c)+" · "+(AiSpeech.installed(this,c)?t("✓ Đã tải","✓ Installed"):t("Chưa tải","Not installed")),13,sub,false));add(p,button(t("Gói AI chính xác","AI speech model"),TEAL,WHITE,()->aiPack(c)));}if(OfflineSpeech.PACKS.containsKey(c))add(p,txt(OfflineSpeech.installed(this,c)?t("✓ Mic LBT offline đã tải","✓ LBT offline mic installed"):t("Mic LBT offline: chưa tải","LBT offline mic: not downloaded"),13,sub,false));pair(p,button(t("Gói nhận giọng","Speech model"),surface,ink,()->speechModel(c)),button(t("Thử giọng đọc","Test voice"),surface,ink,()->{String sample="";for(int i=0;i<phrases.length();i++){sample=phrases.optJSONObject(i).optString(c);if(!sample.isEmpty())break;}if(sample.isEmpty())sample=name(c);speak(sample,c,null);}));
     }}
-    void removeModel(String c,boolean again){if(busy)return;busy=true;models.deleteDownloadedModel(model(c)).addOnSuccessListener(v->{installed.remove(c);busy=false;if(again)downloadMany(Collections.singletonList(c),0);else refreshModels(true);}).addOnFailureListener(e->{busy=false;toast(e.getLocalizedMessage());});}
+    void removeModel(String c,boolean again){if(busy||recording)return;clearTranslators();busy=true;models.deleteDownloadedModel(model(c)).addOnSuccessListener(v->{installed.remove(c);busy=false;if(again)downloadMany(Collections.singletonList(c),0);else refreshModels(true);}).addOnFailureListener(e->{busy=false;toast(e.getLocalizedMessage());});}
     void speechModel(String c){if(recording||busy)return;if(OfflineSpeech.PACKS.containsKey(c)){if(OfflineSpeech.installed(this,c)){toast(t("Gói mic LBT đã cài: ","LBT speech pack installed: ")+name(c));}else downloadSpeech(c,null);return;}if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)){toast(t("Thiết bị không hỗ trợ nhận giọng offline.","No on-device recognizer."));return;}if(Build.VERSION.SDK_INT<33){toast(t("Hãy tải gói nhận giọng từ cài đặt bàn phím/Google của thiết bị.","Install offline speech packs through device settings."));return;}
         try{SpeechRecognizer r=SpeechRecognizer.createOnDeviceSpeechRecognizer(this);if(Build.VERSION.SDK_INT>=34){r.triggerModelDownload(speechIntent(c),getMainExecutor(),new ModelDownloadListener(){public void onProgress(int i){sayStatus(t("Tải giọng nói ","Speech download ")+i+"%");}public void onSuccess(){toast(t("Đã tải gói nhận giọng.","Speech model downloaded."));r.destroy();}public void onScheduled(){toast(t("Thiết bị đã lên lịch tải.","Download scheduled by device."));r.destroy();}public void onError(int e){toast(t("Không tải được gói giọng: ","Speech model unavailable: ")+e);r.destroy();}});}else{r.triggerModelDownload(speechIntent(c));toast(t("Đã yêu cầu hệ thống tải gói.","Requested device model download."));handler.postDelayed(r::destroy,15000);}}catch(Exception e){toast(t("Không thể yêu cầu gói giọng nói.","Cannot request speech model."));}}
     void openVoiceSettings(){voiceSettingsOpened=true;new AlertDialog.Builder(this).setTitle(t("Cài đặt bộ đọc giọng nói","Voice engine settings")).setMessage(t("Chọn Google hoặc Samsung, tải giọng Việt và giọng của khách; chỉnh âm lượng đa phương tiện.","Select Google or Samsung, install both languages and check media volume.")).setPositiveButton(t("Tải giọng đọc","Install voice"),(d,w)->{try{startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA));}catch(Exception e){openTtsSystem();}}).setNeutralButton(t("Chọn bộ đọc","Choose engine"),(d,w)->openTtsSystem()).setNegativeButton(t("Hủy","Cancel"),(d,w)->voiceSettingsOpened=false).show();}
     void openTtsSystem(){try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));}}
     @Override protected void onResume(){super.onResume();if(voiceSettingsOpened){voiceSettingsOpened=false;initVoice();}}
     void settings(){
-        title(body,t("Cài đặt","Settings"),"LBT Assistant Offline  ·  1.1.0");
+        title(body,t("Cài đặt","Settings"),"LBT Assistant Offline  ·  1.2.0");
         LinearLayout settings=card(body);toggle(settings,t("Giao diện tối","Dark theme"),dark,b->{dark=b;prefs.edit().putBoolean("dark",b).apply();render();});toggle(settings,t("Giao diện tiếng Anh","English interface"),english,b->{english=b;prefs.edit().putBoolean("english",b).apply();render();});toggle(settings,t("Tự đọc bản dịch (mic và văn bản)","Speak voice and text translations"),autoSpeak,b->{autoSpeak=b;prefs.edit().putBoolean("speak",b).apply();});toggle(settings,t("Lưu lịch sử dịch trên máy","Store local translation history"),saveHistory,b->{saveHistory=b;prefs.edit().putBoolean("historyEnabled",b).apply();});
-        add(settings,button(t("Bộ nhận dạng: ","Speech engine: ")+speechModeLabel(),surface,ink,()->chooseSpeechMode()));toggle(settings,t("Kiểm tra câu trước khi dịch","Review recognized text before translation"),reviewSpeech,b->{reviewSpeech=b;prefs.edit().putBoolean("reviewSpeech",b).apply();});toggle(settings,t("Lọc ồn mic AI (nếu máy hỗ trợ)","AI noise suppression (if supported)"),reduceNoise,b->{reduceNoise=b;prefs.edit().putBoolean("reduceNoise",b).apply();});
+        add(settings,button(t("Bộ nhận dạng: ","Speech engine: ")+speechModeLabel(),surface,ink,()->chooseSpeechMode()));add(settings,button(t("Khi mất mạng: ","Offline fallback: ")+modeLabel(fallbackMode),surface,ink,()->chooseFallback()));toggle(settings,t("Cho phép mic gửi âm thanh qua mạng","Allow network speech provider"),networkSpeechAllowed,b->{networkSpeechAllowed=b;prefs.edit().putBoolean("networkSpeechAllowed",b).apply();});toggle(settings,t("Kiểm tra câu trước khi dịch","Review recognized text before translation"),reviewSpeech,b->{reviewSpeech=b;prefs.edit().putBoolean("reviewSpeech",b).apply();});toggle(settings,t("Lọc ồn mic AI (nếu máy hỗ trợ)","AI noise suppression (if supported)"),reduceNoise,b->{reduceNoise=b;prefs.edit().putBoolean("reduceNoise",b).apply();});
         add(settings,txt(t("Tốc độ phát âm","Speech rate"),16,ink,true));SeekBar speed=new SeekBar(this);speed.setMax(100);speed.setProgress((int)((prefs.getFloat("speechRate",.95f)-.5f)*100));speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int v,boolean u){if(u)prefs.edit().putFloat("speechRate",.5f+v/100f).apply();}public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}});add(settings,speed);add(settings,button(t("Cài đặt giọng đọc offline","Offline voice settings"),surface,ink,()->openVoiceSettings()));
         LinearLayout data=card(body);add(data,txt(t("Dữ liệu du lịch","Travel data"),19,ink,true));add(data,txt(t("Phiên bản: ","Version: ")+prefs.getInt("placesVersion",1)+"  ·  "+places.length()+" "+t("địa điểm","places"),14,sub,false));
         add(data,txt(t("Nhập URL HTTPS của manifest dữ liệu do anh quản lý (chưa có máy chủ mặc định).","Enter the HTTPS manifest URL you maintain (no default server configured)."),14,sub,false));EditText url=new EditText(this);url.setTextColor(ink);url.setSingleLine(true);url.setHint("https://…/manifest.json");url.setText(prefs.getString("updateUrl",""));add(data,url);add(data,button(t("Kiểm tra & cập nhật","Check & update"),TEAL,WHITE,()->{String u=url.getText().toString().trim();prefs.edit().putString("updateUrl",u).apply();checkUpdate(u);}));
         LinearLayout hist=card(body);add(hist,txt(t("Lịch sử","History")+"  ·  "+history.length(),19,ink,true));for(int i=0;i<Math.min(20,history.length());i++){JSONObject j=history.optJSONObject(i);if(j==null)continue;add(hist,txt(j.optString("a")+"\n"+j.optString("b"),15,ink,false));add(hist,button(t("Sao chép bản dịch","Copy translation"),surface,ink,()->copy(j.optString("b"))));}
         add(hist,button(t("Xóa lịch sử","Clear history"),surface,ink,()->new AlertDialog.Builder(this).setMessage(t("Xóa toàn bộ lịch sử trên máy?","Delete local history?")).setNegativeButton(t("Hủy","Cancel"),null).setPositiveButton(t("Xóa","Delete"),(d,i)->{history=new JSONArray();prefs.edit().remove("history").apply();render();}).show()));
-        LinearLayout help=card(body);add(help,txt(t("Hướng dẫn & giới thiệu","Help & about"),19,ink,true));add(help,txt(t("1. Tải hai gói dịch cần thiết khi có mạng.\n2. Tải gói nhận giọng và giọng đọc của điện thoại.\n3. Bật chế độ máy bay để thử trước khi sử dụng.\n4. Đàm thoại luân phiên ở nơi yên tĩnh. Nếu thiếu giọng nói, hãy dùng nhập chữ.\n5. Không dựa hoàn toàn vào bản dịch tự động khi xử lý thông tin y tế, dị ứng hoặc pháp lý.\n\nPhát triển theo yêu cầu LBT • v1.1.0\nKhông cần đăng nhập, không lưu âm thanh.","1. Download both translation models while online.\n2. Install device speech-recognition and voice packs.\n3. Test in airplane mode before use.\n4. Speak in turns in a quiet place. Use typing if speech is unavailable.\n5. Do not rely solely on machine translation for medical, allergy or legal matters.\n\nDeveloped for LBT • v1.1.0\nNo account required; no audio recordings saved."),14,sub,false));add(help,txt("Translation: Google ML Kit | ASR: PhoWhisper (VinAI), Whisper (OpenAI), whisper.cpp (MIT), Vosk (Apache 2.0)",12,sub,false));add(help,button(t("Tài liệu ML Kit","ML Kit documentation"),surface,ink,()->openUri("https://developers.google.com/ml-kit/language/translation")));
+        LinearLayout help=card(body);add(help,txt(t("Hướng dẫn & giới thiệu","Help & about"),19,ink,true));add(help,txt(t("1. Tải hai gói dịch cần thiết khi có mạng.\n2. Tải gói nhận giọng và giọng đọc của điện thoại.\n3. Bật chế độ máy bay để thử trước khi sử dụng.\n4. Đàm thoại luân phiên ở nơi yên tĩnh. Nếu thiếu giọng nói, hãy dùng nhập chữ.\n5. Không dựa hoàn toàn vào bản dịch tự động khi xử lý thông tin y tế, dị ứng hoặc pháp lý.\n\nPhát triển theo yêu cầu LBT • v1.2.0\nKhông cần đăng nhập, không lưu âm thanh.","1. Download both translation models while online.\n2. Install device speech-recognition and voice packs.\n3. Test in airplane mode before use.\n4. Speak in turns in a quiet place. Use typing if speech is unavailable.\n5. Do not rely solely on machine translation for medical, allergy or legal matters.\n\nDeveloped for LBT • v1.2.0\nNo account required; no audio recordings saved."),14,sub,false));add(help,txt("Translation: Google ML Kit | ASR: PhoWhisper (VinAI), Whisper (OpenAI), whisper.cpp (MIT), Vosk (Apache 2.0)",12,sub,false));add(help,button(t("Tài liệu ML Kit","ML Kit documentation"),surface,ink,()->openUri("https://developers.google.com/ml-kit/language/translation")));
     }
     void toggle(LinearLayout p,String label,boolean v,java.util.function.Consumer<Boolean> cb){Switch s=new Switch(this);s.setText(label);s.setTextColor(ink);s.setTextSize(15);s.setPadding(0,dp(8),0,dp(8));s.setChecked(v);s.setOnCheckedChangeListener((a,b)->cb.accept(b));add(p,s);}
     void checkUpdate(String u){if(busy||recording)return;if(!u.startsWith("https://")){toast(t("Nhập URL HTTPS hợp lệ.","Enter a valid HTTPS URL."));return;}busy=true;toast(t("Đang kiểm tra…","Checking…"));new Thread(()->{try{JSONObject manifest=new JSONObject(fetch(u,256000));int version=manifest.getInt("version");if(version<=prefs.getInt("placesVersion",1)){handler.post(()->{busy=false;toast(t("Không có dữ liệu mới.","No new content."));});return;}String dataUrl=manifest.getString("places_url");String json=fetch(dataUrl,1000000);String sha=manifest.getString("sha256");byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(json.getBytes(StandardCharsets.UTF_8));StringBuilder h=new StringBuilder();for(byte b:hash)h.append(String.format(Locale.ROOT,"%02x",b&255));if(!h.toString().equalsIgnoreCase(sha))throw new IOException("SHA-256 mismatch");JSONArray arr=new JSONArray(json);if(arr.length()==0||arr.length()>500)throw new IOException("Invalid place count");for(int i=0;i<arr.length();i++){JSONObject j=arr.getJSONObject(i);for(String field:new String[]{"vi","en","region","regionEn","descVi","descEn","tipsVi","tipsEn","source"})if(j.getString(field).trim().isEmpty())throw new IOException("Missing "+field);if(!j.getString("source").startsWith("https://"))throw new IOException("Invalid source");}handler.post(()->{busy=false;new AlertDialog.Builder(this).setTitle(t("Có bản mới","Update available")).setMessage("v"+version+" · "+arr.length()+" "+t("địa điểm. Áp dụng?","places. Apply?")).setNegativeButton(t("Hủy","Cancel"),null).setPositiveButton(t("Cập nhật","Update"),(d,w)->{prefs.edit().putInt("placesVersion",version).putString("placesOverride",json).apply();places=arr;render();toast(t("Đã cập nhật.","Updated."));}).show();});}catch(Exception e){handler.post(()->{busy=false;toast(t("Lỗi cập nhật: ","Update failed: ")+e.getMessage());});}}).start();}
     String fetch(String url,int max)throws Exception{URL u=new URL(url);if(!u.getProtocol().equals("https"))throw new IOException("HTTPS required");javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(12000);try{if(c.getResponseCode()!=200)throw new IOException("HTTP "+c.getResponseCode());try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>max)throw new IOException("File too large");out.write(b,0,n);}return out.toString("UTF-8");}}finally{c.disconnect();}}
     @Override public void onBackPressed(){if(recording){autoCycleCancel();stopRecording();sayStatus(t("Đã dừng mic.","Microphone stopped."));return;}if(current!=0){switchTo(0);return;}super.onBackPressed();}
+    @Override public void onTrimMemory(int level){super.onTrimMemory(level);if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW&&!recording){AiSpeech.releaseAsync();if(!busy)clearTranslators();}}
     @Override protected void onStop(){super.onStop();stopRecording();autoCycleCancel();}
-    @Override protected void onDestroy(){super.onDestroy();stopRecording();if(tts!=null){tts.stop();tts.shutdown();}if(active!=null)active.close();AiSpeech.releaseAsync();handler.removeCallbacksAndMessages(null);}
+    @Override protected void onDestroy(){super.onDestroy();stopRecording();if(tts!=null){tts.stop();tts.shutdown();}clearTranslators();AiSpeech.releaseAsync();handler.removeCallbacksAndMessages(null);}
 }
+
 
 

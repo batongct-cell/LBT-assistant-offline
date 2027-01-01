@@ -53,3 +53,25 @@ Debug build is for testing only, not Play Store production. Use owner-controlled
   English, Mandarin, Japanese and Korean in a quiet environment, then cafe noise.
   Check transcription, translation, voice, manual Finish, cancellation and correction.
   Do not claim benchmark accuracy from build-only checks. Log observed errors and latency.
+
+
+## 1.2.0 – Hybrid AI (no company server)
+- Default Auto mode checks Android's validated Internet capability and requests
+  explicit consent before enabling the system's network-preferred recognizer.
+  Android chooses its own recognition provider, which may process locally or
+  remotely; the app cannot force or verify cloud processing. The text translation
+  remains local ML Kit and speech playback remains local TTS. No API key, company
+  server, or paid Cloud Translation API is required or configured.
+- If the network disappears or the recognizer fails/times out, the app switches
+  to the configured local engine. It may ask the user to repeat because Android
+  system recognition does not expose the complete recorded audio stream.
+- Optional Whisper Base multilingual Q5_1 (~60 MB) uses a SHA-256-verified
+  official whisper.cpp conversion, and can be used for Vietnamese too at
+  potentially reduced accuracy. PhoWhisper Small is retained for Vietnamese.
+- Native model preparation overlaps the microphone recording; keep up to two
+  models on high-RAM devices, one when memory-constrained; release on memory
+  pressure. ML Kit clients are reused for up to two translation directions.
+  Silence threshold is 1.1s; actual performance and accuracy require device tests.
+- Test with consent declined, consent accepted, connected/disconnected Wi-Fi,
+  airplane mode, missing packs, each language direction, and provider errors.
+  No serverless Cloud Pro or direct online text translation in this version.
